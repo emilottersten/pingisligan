@@ -13,6 +13,15 @@ html{scroll-padding-top:env(safe-area-inset-top,0px)}
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,Segoe UI,sans-serif}
 main{max-width:760px;margin:0 auto;padding:16px}
 h1{font-size:22px;margin:0 0 12px}h2{font-size:17px;margin:20px 0 8px}
+.topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.topbar h1{margin:0;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.mode-badge{display:inline-block;margin-left:7px;padding:2px 7px;border:1px solid var(--line);border-radius:99px;color:var(--mut);font-size:12px;font-weight:600;vertical-align:middle}
+.refresh{width:36px;height:36px;padding:0;border:0;background:transparent;color:var(--mut);font-size:22px;opacity:.65}
+.refresh:hover,.refresh:focus-visible{opacity:1}
+dialog.mode-picker{width:min(320px,calc(100% - 48px));padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--fg)}
+dialog.mode-picker::backdrop{background:rgba(0,0,0,.4)}
+.mode-picker h2{margin:0 0 6px}
+.mode-picker .row button{flex:1}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0}
 .tabs{display:flex;gap:6px;margin:8px 0 12px}
 button,select,input{font:inherit;color:var(--fg)}
@@ -48,7 +57,7 @@ th:nth-child(2),td:nth-child(2){text-align:left}
 </style>
 </head>
 <body>
-<main><h1>🏓 Pingisturnering</h1><div id="app" class="mut">Laddar…</div></main>
+<main><header class="topbar"><h1 id="title">🏓 Pingisturnering</h1><button class="refresh" type="button" aria-label="Ladda om sidan" title="Ladda om sidan" onclick="location.reload()">↻</button></header><div id="app" class="mut">Laddar…</div></main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script type="module">
 
@@ -69,18 +78,22 @@ function h(tag,attrs,...kids){const e=document.createElement(tag);
   kids.flat().forEach(c=>{if(c!=null&&c!==false)e.append(c.nodeType?c:document.createTextNode(c))});return e}
 const S={t:null,res:{},admin:false,tab:'schema',loaded:false,tmo:false,draft:{tables:2,bestOf:3,format:'final'},lobby:[],open:{},qr:false,reveal:0,confirm:false};
 let db=null,pending=false;
-let qrTaps=0,qrTapTimer;
+let titlePressTimer;
 const modes=['normal','admin','demo'];
 function currentMode(){try{const mode=sessionStorage.getItem('pl_mode');return modes.includes(mode)?mode:'normal'}catch(e){return'normal'}}
-function cycleMode(){
-  qrTaps++;
-  clearTimeout(qrTapTimer);
-  if(qrTaps<5){qrTapTimer=setTimeout(()=>{qrTaps=0},1800);return}
-  qrTaps=0;
-  const next=modes[(modes.indexOf(currentMode())+1)%modes.length];
-  try{sessionStorage.setItem('pl_mode',next)}catch(e){alert('Kunde inte byta läge i den här webbläsaren.');return}
-  location.reload();
+function openModePicker(){
+  const dialog=h('dialog',{class:'mode-picker'},h('h2',{},'Byt läge'),h('div',{class:'mut'},'Välj hur appen ska öppnas.'),
+    h('div',{class:'row'},...modes.map(mode=>h('button',{class:currentMode()===mode?'p':'',onclick:()=>{
+      try{sessionStorage.setItem('pl_mode',mode)}catch(e){alert('Kunde inte byta läge i den här webbläsaren.');dialog.close();return}
+      location.reload()
+    }},mode==='normal'?'Normal':mode==='admin'?'Admin':'Demo'))),
+    h('button',{onclick:()=>dialog.close()},'Avbryt'));
+  dialog.addEventListener('close',()=>dialog.remove());
+  document.body.append(dialog);
+  dialog.showModal();
 }
+function startTitlePress(e){if(e.button!==undefined&&e.button!==0)return;clearTimeout(titlePressTimer);titlePressTimer=setTimeout(openModePicker,1200)}
+function cancelTitlePress(){clearTimeout(titlePressTimer)}
 const SL=()=>{const t=S.t,o=[];(t.rounds||[]).forEach(r=>{for(let k=0;k<r.m.length;k+=t.tables)o.push({m:r.m.slice(k,k+t.tables)})});return o};
 
 function evalM(r,bestOf){const need=Math.floor(bestOf/2)+1;let sa=0,sb=0,pa=0,pb=0;
@@ -250,7 +263,7 @@ function reveal(app){const P=S.t.players;app.append(h('div',{class:'card',style:
 function qrBlock(app){
   const c=h('div',{class:'card'});
   c.append(h('button',{onclick:()=>{S.qr=!S.qr;render()}},S.qr?'Dölj QR-kod':'Visa QR-kod'));
-  if(S.qr){const url=location.origin+location.pathname,box=h('div',{style:'background:#fff;padding:12px;display:inline-block;margin-top:10px;border-radius:8px',onclick:cycleMode});
+  if(S.qr){const url=location.origin+location.pathname,box=h('div',{style:'background:#fff;padding:12px;display:inline-block;margin-top:10px;border-radius:8px'});
     c.append(h('div',{},box),h('div',{class:'mut'},url));
     try{new QRCode(box,{text:url,width:220,height:220})}catch(e){box.textContent='QR-koden kunde inte laddas'}}
   app.append(c)}
@@ -292,10 +305,16 @@ function ceremony(p){const o=h('div',{class:'ov'});
   o.append(h('button',{style:'margin-top:20px',onclick:()=>o.remove()},'Stäng'));document.body.append(o)}
 
 document.addEventListener('focusout',()=>setTimeout(()=>{if(pending)render()},50));
+const title=$('#title');
+title.onpointerdown=startTitlePress;
+title.onpointerup=cancelTitlePress;
+title.onpointerleave=cancelTitlePress;
+title.onpointercancel=cancelTitlePress;
+title.oncontextmenu=e=>e.preventDefault();
 (async()=>{
   setTimeout(()=>{if(!S.loaded){S.tmo=true;render()}},10000);
     const mode=currentMode(),demo=mode==='demo';S.demo=demo;
-  if(demo){db=memDb();$('h1').textContent+=' – demo'}
+  if(demo)db=memDb();
   else{const{initializeApp}=await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js');
     const{getFirestore,doc,collection,setDoc,updateDoc,deleteDoc,onSnapshot}=await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js');
     const fdb=getFirestore(initializeApp(firebaseConfig));
@@ -303,6 +322,7 @@ document.addEventListener('focusout',()=>setTimeout(()=>{if(pending)render()},50
       onSnapshot:(n,e)=>onSnapshot(doc(fdb,p),x=>n({exists:x.exists(),data:()=>x.data()}),e)}),
       collection:p=>({onSnapshot:(n,e)=>onSnapshot(collection(fdb,p),n,e)})}}
   S.admin=mode==='admin'||demo;
+  if(mode!=='normal')title.append(h('span',{class:'mode-badge'},mode==='admin'?'Admin':'Demo'));
   db.doc('tournament/main').onSnapshot(s=>{const nt=s.exists?s.data():null;if(S.loaded&&!S.t&&nt){S.reveal=Date.now()+3500;setTimeout(render,3600)}S.t=nt;S.loaded=true;render()},()=>{S.tmo=true;render()});
   db.collection('results').onSnapshot(q=>{S.res={};q.docs.forEach(d=>S.res[d.id]=d.data());render()},()=>{S.tmo=true;render()});
   db.collection('lobby').onSnapshot(q=>{S.lobby=q.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.ts||0)-(b.ts||0));render()},()=>{});
