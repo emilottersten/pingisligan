@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<title>Pingisturnering</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#f7f6f2;--fg:#1d1d1b;--mut:#6b6a64;--card:#fff;--line:#dedcd3;--acc:#d9531e;--accfg:#fff;--ok:#2d7a46}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#181816;--fg:#f0eee8;--mut:#9a988f;--card:#23231f;--line:#3a3934;--acc:#f07a4a;--accfg:#181816;--ok:#6cc189}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#181816;--fg:#f0eee8;--mut:#9a988f;--card:#23231f;--line:#3a3934;--acc:#f07a4a;--accfg:#181816;--ok:#6cc189}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:760px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:0 0 12px}h2{font-size:17px;margin:20px 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0}
+.tabs{display:flex;gap:6px;margin:8px 0 12px}
+button,select,input{font:inherit;color:var(--fg)}
+button{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 12px;cursor:pointer}
+button.p,.tabs button.on{background:var(--acc);color:var(--accfg);border-color:var(--acc)}
+.tabs button{flex:1}
+input,select{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;box-sizing:border-box;max-width:100%}
+input.n{width:54px;text-align:center}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}
+.mut{color:var(--mut);font-size:14px}.ok{color:var(--ok);font-weight:600}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%}
+th,td{padding:6px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:nth-child(2),td:nth-child(2){text-align:left}
+.vs{font-weight:600}.set{display:flex;gap:4px;align-items:center}
+.ov{position:fixed;inset:0;z-index:50;background:rgba(10,10,25,.93);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center;overflow:hidden}
+.pod{display:flex;align-items:flex-end;gap:8px;margin:20px}
+.blk{border-radius:8px 8px 0 0;background:#d9531e;padding-top:8px;font-size:28px;transform:scaleY(0);transform-origin:bottom;animation:rise .8s forwards}
+.nm{opacity:0;animation:fade .6s forwards}
+@keyframes rise{to{transform:scaleY(1)}}@keyframes fade{to{opacity:1}}
+.cf{position:absolute;top:-40px;font-size:24px;animation:fall linear infinite}
+@keyframes fall{to{transform:translateY(115vh) rotate(360deg)}}
+.shuf{font-size:28px;font-weight:700}
+.rc{background:var(--card);border:1px solid var(--line);border-radius:14px;margin:10px 0;overflow:hidden}
+.rc.cur{border-color:var(--acc)}
+.rh{padding:14px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.rt{display:flex;align-items:center;gap:8px;font-size:17px}
+.chip{font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--mut)}
+.chip.ok{color:var(--ok);border-color:var(--ok)}.chip.on{background:var(--acc);color:var(--accfg);border-color:var(--acc)}
+.chev{margin-left:auto;font-size:20px;line-height:1;color:var(--mut);transition:transform .2s}.chev.up{transform:rotate(180deg)}
+.pv{margin-top:8px;line-height:1.7}
+.rc>.card{border:0;border-top:1px solid var(--line);border-radius:0;margin:0;padding:12px 14px;background:transparent}
+.rc>.mut{padding:8px 14px 14px}
+</style>
+</head>
+<body>
+<main><h1>🏓 Pingisturnering</h1><div id="app" class="mut">Laddar…</div></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script type="module">
+
+// ===== Firebase-konfig =====
+const firebaseConfig = {
+  apiKey: "AIzaSyCfT7S6PmKUSmow67f_LRIWtViO1FStcS0",
+  authDomain: "pingisligan-77125.firebaseapp.com",
+  projectId: "pingisligan-77125",
+  storageBucket: "pingisligan-77125.firebasestorage.app",
+  messagingSenderId: "942948031625",
+  appId: "1:942948031625:web:ada3f66fffcf6e5cb6ba58"
+};
+// ==========================================================
+
+const $=(s)=>document.querySelector(s);
+function h(tag,attrs,...kids){const e=document.createElement(tag);
+  for(const[k,v]of Object.entries(attrs||{})){if(k==='class')e.className=v;else if(k.startsWith('on'))e[k]=v;else if(v!==false&&v!=null)e.setAttribute(k,v===true?'':v)}
+  kids.flat().forEach(c=>{if(c!=null&&c!==false)e.append(c.nodeType?c:document.createTextNode(c))});return e}
+const S={t:null,res:{},admin:false,tab:'schema',loaded:false,tmo:false,draft:{tables:2,bestOf:3,format:'final'},lobby:[],open:{},qr:false,reveal:0,confirm:false};
+let db=null,pending=false;
+const SL=()=>{const t=S.t,o=[];(t.rounds||[]).forEach(r=>{for(let k=0;k<r.m.length;k+=t.tables)o.push({m:r.m.slice(k,k+t.tables)})});return o};
+
+function evalM(r,bestOf){const need=Math.floor(bestOf/2)+1;let sa=0,sb=0,pa=0,pb=0;
+  ((r&&r.sets)||[]).forEach(s=>{if(typeof s.a!=='number'||typeof s.b!=='number')return;pa+=s.a;pb+=s.b;if(s.a>s.b)sa++;else if(s.b>s.a)sb++});
+  return{sa,sb,pa,pb,done:Math.max(sa,sb)>=need,win:sa>=need?0:sb>=need?1:null}}
+const gid=(a,b)=>'g_'+Math.min(a,b)+'_'+Math.max(a,b);
+const tbid=(a,b)=>'tb_'+Math.min(a,b)+'_'+Math.max(a,b);
+
+function stats(){const t=S.t,n=t.players.length;
+  const st=t.players.map((name,i)=>({i,name,p:0,w:0,sw:0,sl:0,bw:0,bl:0}));
+  SL().forEach(sl=>sl.m.forEach(m=>{const r=S.res[gid(m.a,m.b)];if(!r)return;
+    const e=evalM(r,t.bestOf);const A=st[m.a],B=st[m.b];
+    // resultat sparas alltid som a<b i id men visas efter m.a/m.b; vi lagrar sets från m.a:s perspektiv
+    A.sw+=e.sa;A.sl+=e.sb;B.sw+=e.sb;B.sl+=e.sa;A.bw+=e.pa;A.bl+=e.pb;B.bw+=e.pb;B.bl+=e.pa;
+    if(e.done){A.p++;B.p++;if(e.win===0)A.w++;else B.w++}}));
+  const tb=(x,y)=>{const e=evalM(S.res[tbid(x.i,y.i)],1);if(!e.done)return 0;
+    const lo=Math.min(x.i,y.i);const xFirst=x.i===lo;const wl=e.win===0?lo:Math.max(x.i,y.i);return wl===x.i?-1:1};
+  const key=x=>[x.w,x.sw,x.bw-x.bl,x.bw];
+  const cmp=(x,y)=>{const a=key(x),b=key(y);for(let k=0;k<4;k++)if(a[k]!==b[k])return b[k]-a[k];return tb(x,y)||x.i-y.i};
+  st.sort(cmp);
+  const same=(x,y)=>key(x).join()===key(y).join();
+  const ties=[];for(let i=0;i<st.length;i++)for(let j=i+1;j<st.length;j++)if(same(st[i],st[j])&&!evalM(S.res[tbid(st[i].i,st[j].i)],1).done)ties.push([st[i],st[j]]);
+  const total=SL().reduce((s,sl)=>s+sl.m.length,0);
+  const done=SL().reduce((s,sl)=>s+sl.m.filter(m=>evalM(S.res[gid(m.a,m.b)],t.bestOf).done).length,0);
+  return{st,ties,groupDone:done===total,done,total}}
+
+function playoffs(order){const t=S.t,P=t.players,out=[];const nm=i=>i==null?null:P[i];
+  const get=(id)=>evalM(S.res[id],t.bestOf);
+  let L=order.slice(),start=1,mk=(id,label,a,b)=>out.push({id,label,a,b});
+  const wl=(id,a,b)=>{if(a==null||b==null)return[null,null];const e=get(id);return e.done?(e.win===0?[a,b]:[b,a]):[null,null]};
+  if(t.format==='semi'&&L.length>=4){
+    mk('sf1','Semifinal 1 (1 mot 4)',L[0],L[3]);mk('sf2','Semifinal 2 (2 mot 3)',L[1],L[2]);
+    const[w1,l1]=wl('sf1',L[0],L[3]),[w2,l2]=wl('sf2',L[1],L[2]);
+    mk('final','Final',w1,w2);mk('bronze','Match om tredjepris',l1,l2);L=L.slice(4);start=5}
+  else if(L.length>=2){mk('final','Final (1 mot 2)',L[0],L[1]);L=L.slice(2);start=3}
+  let sit=null;if(L.length%2===1){const n=order.length,mid=(n-1)/2,lo=4,hi=n-3,tg=lo<=hi?Math.min(Math.max(mid,lo),hi):mid;let m=tg-(start-1);if(m<0||m>=L.length)m=Math.floor(L.length/2);sit={p:L[m],place:start+m};L.splice(m,1)}
+  const places=[];for(let k=0;k<L.length+(sit?1:0);k++)if(!sit||k!==sit.place-start)places.push(start+k);
+  for(let k=0;k+1<L.length;k+=2){const last=k+2>=L.length&&L.length>=2&&places[k+1]===order.length;
+    mk('pl_'+places[k],(last?'Jumbomöte':'Placeringsmatch')+' (plats '+places[k]+' och '+places[k+1]+')',L[k],L[k+1]);out[out.length-1].pl=[places[k],places[k+1]]}
+  return{ms:out,sit}}
+
+async function save(id,sets){try{await db.doc('results/'+id).set({sets})}catch(e){alert('Kunde inte spara: '+(e.message||e.code)+'.')}}
+async function clearRes(id){try{await db.doc('results/'+id).delete()}catch(e){}}
+
+function matchCard(id,a,b,bestOf,label,aName,bName,sets1){
+  const c=h('div',{class:'card'});
+  if(label)c.append(h('div',{class:'mut'},label));
+  if(a==null||b==null){c.append(h('div',{class:'mut'},'Väntar på föregående match…'));return c}
+  const r=S.res[id],e=evalM(r,bestOf),N=sets1?1:bestOf,inp=[];
+  c.append(h('div',{class:'vs'},aName+'  –  '+bName+(e.done?'   ✓ '+(e.win===0?aName:bName)+' vann '+Math.max(e.sa,e.sb)+'–'+Math.min(e.sa,e.sb):'')));
+  const row=h('div',{class:'row'});
+  for(let k=0;k<N;k++){const s=(r&&r.sets&&r.sets[k])||{};
+    const x=h('input',{class:'n',type:'number',inputmode:'numeric',min:0,value:s.a??''}),y=h('input',{class:'n',type:'number',inputmode:'numeric',min:0,value:s.b??''});
+    inp.push([x,y]);row.append(h('span',{class:'set'},sets1?'':'Set '+(k+1)+': ',x,'–',y))}
+  const st=h('span',{class:'mut'});
+  const go=async()=>{const sets=[];let bad=false;
+    inp.forEach(([x,y])=>{const a=x.value!=='',b=y.value!=='';if(a&&b)sets.push({a:+x.value,b:+y.value});else if(a!==b)bad=true});
+    if(bad)return;if(!sets.length){if(r)await clearRes(id);return}
+    st.textContent='Sparar…';try{await db.doc('results/'+id).set({sets});st.textContent='Sparat ✓'}catch(e){st.textContent='';fail(e)}};
+  let tm;inp.flat().forEach(el=>{el.oninput=()=>{clearTimeout(tm);st.textContent='';tm=setTimeout(go,2500)};el.onchange=()=>{clearTimeout(tm);go()};el.onkeydown=e=>{if(e.key==='Enter')el.blur()}});
+  row.append(st);
+  c.append(row);return c}
+
+function render(){
+  const app=$('#app');if(!db){return}
+  if(document.activeElement&&app.contains(document.activeElement)&&document.activeElement.tagName==='INPUT'){pending=true;return}
+  pending=false;app.className='';app.replaceChildren();
+  if(!S.loaded){app.className='mut';app.textContent=S.tmo?'Kunde inte ladda data. Ladda om sidan.':'Laddar…';return}
+  if(S.t&&S.reveal>Date.now()){reveal(app);return}
+  if(!S.t){lobbyView(app);return}
+  const t=S.t,tabs=h('div',{class:'tabs'});
+  [['schema','Spelschema'],['tabell','Tabell'],['slutspel','Slutspel']].forEach(([k,l])=>tabs.append(h('button',{class:S.tab===k?'on':'',onclick:()=>{S.tab=k;render()}},l)));
+  app.append(tabs);
+  if(S.demo)app.append(h('div',{class:'row'},h('button',{onclick:()=>fillAll(false)},'🧪 Fyll gruppspel'),h('button',{onclick:()=>fillAll(true)},'🧪 Fyll allt')));
+  const info=stats();
+  if(S.tab==='schema'){
+    app.append(h('div',{class:'mut'},info.done+' av '+info.total+' matcher spelade · '+t.tables+' bord · bäst av '+t.bestOf+' set'));
+    const sls=SL(),isDone=sl=>sl.m.every(m=>evalM(S.res[gid(m.a,m.b)],t.bestOf).done);
+    const cur=sls.findIndex(sl=>!isDone(sl)),pd=S.pd||(S.pd=[]),els=[];
+    sls.forEach((sl,i)=>{const d=isDone(sl);if(pd[i]!==undefined&&pd[i]!==d){delete S.open[i];delete S.open[i+1];if(d)S.scrollTo=i+1}pd[i]=d});
+    sls.forEach((sl,i)=>{const done=pd[i],open=S.open[i]!==undefined?S.open[i]:i===cur;
+      const nd=sl.m.filter(m=>evalM(S.res[gid(m.a,m.b)],t.bestOf).done).length;
+      const play=new Set(sl.m.flatMap(m=>[m.a,m.b])),rest=t.players.filter((_,x)=>!play.has(x));
+      const chip=done?h('span',{class:'chip ok'},'✓ Klar'):i===cur?h('span',{class:'chip on'},nd+'/'+sl.m.length+' spelade'):h('span',{class:'chip'},'Kommande');
+      const head=h('div',{class:'rh',onclick:()=>{S.open[i]=!open;render()}},
+        h('div',{class:'rt'},h('b',{},'Omgång '+(i+1)),chip,h('span',{class:'chev'+(open?' up':'')},'▾')),
+        open?null:h('div',{class:'pv'},sl.m.map(m=>{const e=evalM(S.res[gid(m.a,m.b)],t.bestOf);
+          return h('div',{},e.done?[h('b',{},t.players[e.win===0?m.a:m.b]),' '+Math.max(e.sa,e.sb)+'–'+Math.min(e.sa,e.sb)+' mot '+t.players[e.win===0?m.b:m.a]]:t.players[m.a]+' – '+t.players[m.b])}),
+          rest.length?h('div',{class:'mut'},rest.join(', ')+' vilar'):null));
+      const card=h('div',{class:'rc'+(i===cur?' cur':'')},head);
+      if(open){sl.m.forEach((m,k)=>card.append(matchCard(gid(m.a,m.b),m.a,m.b,t.bestOf,'Bord '+(k+1),t.players[m.a],t.players[m.b])));
+        if(rest.length)card.append(h('div',{class:'mut'},rest.join(', ')+' vilar'))}
+      els[i]=card;app.append(card)});
+    if(S.scrollTo!=null){const e=els[S.scrollTo];S.scrollTo=null;if(e)setTimeout(()=>e.scrollIntoView({behavior:'smooth',block:'start'}),80)}}
+  if(S.tab==='tabell'){
+    const tw=h('div',{class:'tw card'}),tb=h('table');
+    tb.append(h('tr',{},...['#','Spelare','M','V','Set','Bolldiff','Bollar'].map(x=>h('th',{},x))));
+    info.st.forEach((x,k)=>tb.append(h('tr',{},h('td',{},k+1),h('td',{},x.name),h('td',{},x.p),h('td',{},x.w),h('td',{},x.sw+'–'+x.sl),h('td',{},(x.bw-x.bl>0?'+':'')+(x.bw-x.bl)),h('td',{},x.bw))));
+    tw.append(tb);app.append(tw);
+    app.append(h('div',{class:'mut'},'Rangordning: vunna matcher, vunna set, bollskillnad, vunna bollar, därefter avgörande set.'));
+    if(info.groupDone&&info.ties.length){app.append(h('h2',{},'Avgörande set krävs'));
+      info.ties.forEach(([x,y])=>app.append(matchCard(tbid(x.i,y.i),x.i,y.i,1,'Lika på allt',t.players[Math.min(x.i,y.i)],t.players[Math.max(x.i,y.i)],true)))}}
+  if(S.tab==='slutspel'){
+    if(!info.groupDone){app.append(h('div',{class:'card'},'Slutspelet startar när alla gruppspelsmatcher är klara ('+info.done+' av '+info.total+').'))}
+    else{
+      if(S.admin)app.append(h('div',{class:'row'},h('span',{},'Spelform: '),h('select',{onchange:async e=>{try{await db.doc('tournament/main').update({format:e.target.value})}catch(x){}}},
+        h('option',{value:'final',selected:t.format==='final'},'Direkt final (1–2)'),h('option',{value:'semi',selected:t.format==='semi'},'Semifinaler (1–4, 2–3)'))));
+      if(info.ties.length)app.append(h('div',{class:'card'},'Tabellen har lika placeringar. Spela avgörande set under fliken Tabell först.'));
+      const po=playoffs(info.st.map(x=>x.i));
+      const ord=m=>m.id==='final'?1e6:m.id==='bronze'?9e5:m.id.startsWith('sf')?8e5+ +m.id.slice(2):-(+m.id.slice(3));
+      po.ms.slice().sort((x,y)=>ord(x)-ord(y)).forEach(m=>app.append(matchCard(m.id,m.a,m.b,t.bestOf,m.label,t.players[m.a],t.players[m.b])));
+      if(po.sit)app.append(h('div',{class:'card mut'},t.players[po.sit.p]+' vilar. Placeringen ('+po.sit.place+') är redan klar.'));
+      const pd=podium(po);if(pd)app.append(h('div',{class:'row'},h('button',{class:'p',onclick:()=>ceremony(pd)},'🏆 Starta prisceremoni')))}}
+  if(S.admin)adminPanel(app);
+  qrBlock(app);
+}
+
+async function fillAll(withPO){const t=S.t,best=t.bestOf;
+  const mk=b=>{const need=Math.floor(b/2)+1,w=Math.random()<.5?0:1,L=Math.floor(Math.random()*need);
+    const seq=[...Array(need-1).fill(w),...Array(L).fill(1-w)];shuffle(seq);seq.push(w);
+    return seq.map(x=>{const lo=Math.floor(Math.random()*10);return x===0?{a:11,b:lo}:{a:lo,b:11}})};
+  const put=(id,b)=>db.doc('results/'+id).set({sets:mk(b)});
+  for(const sl of SL())for(const m of sl.m){const id=gid(m.a,m.b);if(!evalM(S.res[id],best).done)await put(id,best)}
+  if(!withPO)return;
+  for(let it=0;it<4;it++){for(const[x,y]of stats().ties)await put(tbid(x.i,y.i),1);
+    const po=playoffs(stats().st.map(x=>x.i));
+    for(const m of po.ms)if(m.a!=null&&m.b!=null&&!evalM(S.res[m.id],best).done)await put(m.id,best)}}
+function memDb(){const st={},ls=[],fire=()=>ls.forEach(f=>f()),cp=d=>JSON.parse(JSON.stringify(d));
+  return{doc:p=>({set:async d=>{st[p]=cp(d);fire()},update:async d=>{st[p]={...st[p],...cp(d)};fire()},delete:async()=>{delete st[p];fire()},
+    onSnapshot:n=>{const f=()=>n({exists:p in st,data:()=>st[p]});ls.push(f);setTimeout(f,0)}}),
+   collection:c=>({onSnapshot:n=>{const f=()=>n({docs:Object.keys(st).filter(k=>k.startsWith(c+'/')).map(k=>({id:k.slice(c.length+1),data:()=>st[k]}))});ls.push(f);setTimeout(f,0)}})}}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function makeSchedule(n){const ids=shuffle([...Array(n).keys()]);if(n%2)ids.push(null);const m=ids.length,slots=[];
+  for(let r=0;r<m-1;r++){const ms=[];for(let k=0;k<m/2;k++){const a=ids[k],b=ids[m-1-k];if(a!=null&&b!=null)ms.push({a:Math.min(a,b),b:Math.max(a,b)})}
+    shuffle(ms);slots.push({m:ms});ids.splice(1,0,ids.pop())}
+  return slots}
+
+const myId=()=>{try{return localStorage.getItem('pl_me')}catch(e){return null}};
+const setMe=v=>{try{v?localStorage.setItem('pl_me',v):localStorage.removeItem('pl_me')}catch(e){}};
+const rid=()=>Math.random().toString(36).slice(2,10);
+const fail=e=>alert('Kunde inte spara: '+(e.message||e.code));
+async function join(name,id){id=id||rid();try{await db.doc('lobby/'+id).set({name,ts:Date.now()});return id}catch(e){fail(e)}}
+
+function lobbyView(app){
+  const me=S.lobby.find(x=>x.id===myId());
+  const c=h('div',{class:'card'},h('h2',{style:'margin-top:0'},'Anmälan till turneringen'));
+  if(me){c.append(h('div',{class:'row'},h('span',{class:'ok'},'Du är med som '+me.name),h('button',{onclick:async()=>{try{await db.doc('lobby/'+me.id).delete();setMe(null)}catch(e){fail(e)}}},'Lämna')))}
+  else{const nm=h('input',{placeholder:'Ditt namn'});
+    c.append(h('div',{class:'row'},nm,h('button',{class:'p',onclick:async()=>{const v=nm.value.trim();if(!v)return;const id=rid();setMe(id);nm.blur();if(!await join(v,id))setMe(null)}},'Gå med')))}
+  c.append(h('div',{class:'mut'},S.lobby.length+' anmälda: '+(S.lobby.map(x=>x.name).join(', ')||'ingen än')));
+  if(!S.admin)c.append(h('div',{class:'mut'},'Vänta på att arrangören lottar schemat. Sidan uppdateras av sig själv.'));
+  app.append(c);
+  if(S.admin){const d=S.draft,an=h('input',{placeholder:'Lägg till spelare manuellt'});
+    app.append(h('div',{class:'card'},h('h2',{style:'margin-top:0'},'Arrangör'),
+      ...S.lobby.map(x=>h('div',{class:'row'},x.name,h('button',{onclick:()=>db.doc('lobby/'+x.id).delete().catch(fail)},'✕'))),
+      h('div',{class:'row'},an,h('button',{onclick:()=>{const v=an.value.trim();if(v)join(v)}},'Lägg till'),S.demo?h('button',{onclick:()=>['Emil','Anna','Jocke','Nicke','Wall','Rich','Sasser'].forEach(n=>join(n))},'Testspelare'):null),
+      h('div',{class:'row'},'Antal bord: ',h('input',{class:'n',type:'number',min:1,max:16,value:d.tables,onchange:e=>d.tables=Math.max(1,+e.target.value||1)})),
+      h('div',{class:'row'},'Matchformat: ',h('select',{onchange:e=>d.bestOf=+e.target.value},...[1,3,5].map(v=>h('option',{value:v,selected:d.bestOf===v},'Bäst av '+v+' set')))),
+      h('div',{class:'row'},'Slutspel: ',h('select',{onchange:e=>d.format=e.target.value},h('option',{value:'final',selected:d.format==='final'},'Direkt final (1–2)'),h('option',{value:'semi',selected:d.format==='semi'},'Semifinaler (1–4, 2–3)'))),
+      h('button',{class:'p',disabled:S.lobby.length<2,onclick:async()=>{const players=S.lobby.map(x=>x.name);
+        try{await db.doc('tournament/main').set({players,tables:d.tables,bestOf:d.bestOf,format:d.format,rounds:makeSchedule(players.length)})}catch(e){fail(e)}}},'Lotta spelschema')))}
+  qrBlock(app)}
+
+function reveal(app){const P=S.t.players;app.append(h('div',{class:'card',style:'text-align:center'},h('h2',{},'Lottar spelschema…'),h('div',{class:'shuf',id:'shuf'},'🎲')));
+  const iv=setInterval(()=>{const e=$('#shuf');if(!e||S.reveal<=Date.now()){clearInterval(iv);return}e.textContent=P[Math.floor(Math.random()*P.length)]},120)}
+
+function qrBlock(app){
+  const c=h('div',{class:'card'});
+  c.append(h('button',{onclick:()=>{S.qr=!S.qr;render()}},S.qr?'Dölj QR-kod':'Visa QR-kod'));
+  if(S.qr){const url=location.origin+location.pathname,box=h('div',{style:'background:#fff;padding:12px;display:inline-block;margin-top:10px;border-radius:8px'});
+    c.append(h('div',{},box),h('div',{class:'mut'},url));
+    try{new QRCode(box,{text:url,width:220,height:220})}catch(e){box.textContent='QR-koden kunde inte laddas'}}
+  app.append(c)}
+
+function adminPanel(app){const t=S.t,noRes=Object.keys(S.res).length===0;
+  const c=h('div',{class:'card'},h('h2',{style:'margin-top:0'},'Arrangör'));
+  const upd=d=>db.doc('tournament/main').update(d).catch(fail);
+  const sel=h('select',{},...t.players.map((p,i)=>h('option',{value:i},p))),nn=h('input',{placeholder:'Nytt namn'});
+  c.append(h('div',{class:'row'},'Byt namn: ',sel,nn,h('button',{onclick:()=>{const v=nn.value.trim();if(!v)return;const p=t.players.slice();p[+sel.value]=v;upd({players:p})}},'Byt')));
+  const tb=h('input',{class:'n',type:'number',min:1,value:t.tables});
+  c.append(h('div',{class:'row'},'Antal bord: ',tb,h('button',{onclick:()=>upd({tables:Math.max(1,+tb.value||1)})},'Spara')));
+  c.append(h('div',{class:'mut'},noRes?'Spelare kan läggas till och tas bort, och schemat lottas om, så länge inga resultat är inlagda.':'Resultat finns inlagda, så spelarlistan och schemat är låsta. Namnbyte och antal bord går fortfarande att ändra.'));
+  if(noRes){const redraw=p=>upd({players:p,rounds:makeSchedule(p.length)});
+    const an=h('input',{placeholder:'Ny spelare'}),rem=h('select',{},...t.players.map((p,i)=>h('option',{value:i},p)));
+    c.append(h('div',{class:'row'},an,h('button',{onclick:()=>{const v=an.value.trim();if(v)redraw([...t.players,v])}},'Lägg till')),
+      h('div',{class:'row'},rem,h('button',{onclick:()=>{if(t.players.length>2)redraw(t.players.filter((_,i)=>i!==+rem.value))}},'Ta bort')),
+      h('div',{class:'row'},h('button',{onclick:()=>redraw(t.players)},'Lotta om schemat')))}
+  c.append(S.confirm?h('div',{class:'row'},h('span',{},'Radera allt och börja om?'),h('button',{class:'p',onclick:async()=>{for(const k of Object.keys(S.res))await db.doc('results/'+k).delete().catch(()=>{});for(const x of S.lobby)await db.doc('lobby/'+x.id).delete().catch(()=>{});try{await db.doc('tournament/main').delete()}catch(e){}S.confirm=false}},'Ja, radera'),h('button',{onclick:()=>{S.confirm=false;render()}},'Avbryt')):h('button',{onclick:()=>{S.confirm=true;render()}},'Ny turnering'));
+  app.append(c)}
+
+function podium(po){const t=S.t,P=t.players,ev=id=>evalM(S.res[id],t.bestOf);
+  const f=po.ms.find(m=>m.id==='final');if(!f||f.a==null||f.b==null)return null;const fe=ev('final');if(!fe.done)return null;
+  const w=fe.win===0?f.a:f.b,l=fe.win===0?f.b:f.a;let th=null;const br=po.ms.find(m=>m.id==='bronze');
+  if(br){if(br.a==null||br.b==null)return null;const e=ev('bronze');if(!e.done)return null;th=e.win===0?br.a:br.b}
+  else{const m=po.ms.find(m=>m.id==='pl_3');if(m){const e=ev('pl_3');if(!e.done)return null;th=e.win===0?m.a:m.b}else if(po.sit&&po.sit.place===3)th=po.sit.p}
+  const jm=po.ms.find(m=>m.label.startsWith('Jumbo'));let jb=null;if(jm&&jm.a!=null){const e=ev(jm.id);if(e.done)jb=e.win===0?jm.b:jm.a}
+  const rk={};rk[1]=P[w];rk[2]=P[l];
+  if(br){const e=ev('bronze');rk[3]=P[e.win===0?br.a:br.b];rk[4]=P[e.win===0?br.b:br.a]}
+  po.ms.filter(m=>m.pl).forEach(m=>{const e=ev(m.id);if(e.done&&m.a!=null){rk[m.pl[0]]=P[e.win===0?m.a:m.b];rk[m.pl[1]]=P[e.win===0?m.b:m.a]}});
+  if(po.sit)rk[po.sit.place]=P[po.sit.p];
+  return{w:P[w],l:P[l],t:th==null?null:P[th],j:jb==null?null:P[jb],all:rk,n:P.length}}
+
+function ceremony(p){const o=h('div',{class:'ov'});
+  for(let i=0;i<30;i++)o.append(h('span',{class:'cf',style:`left:${Math.random()*100}%;animation-duration:${3+Math.random()*4}s;animation-delay:${Math.random()*3}s`},['🎉','🏓','⭐','🎊'][i%4]));
+  const col=(pl,m,H,d)=>h('div',{style:'width:105px'},pl?h('div',{class:'nm',style:`animation-delay:${d+.7}s;font-weight:700;margin-bottom:6px`},pl):null,pl?h('div',{class:'blk',style:`height:${H}px;animation-delay:${d}s`},m):null);
+  o.append(h('h1',{style:'color:#fff'},'Prisceremoni'),h('div',{class:'pod'},col(p.l,'🥈',120,1.5),col(p.w,'🥇',170,3),col(p.t,'🥉',90,.3)));
+  const rest=[];for(let q=4;q<=p.n;q++)rest.push(h('div',{},q+'. '+(p.all[q]||'–')+(p.all[q]&&p.all[q]===p.j?' 🥄':'')));
+  if(rest.length)o.append(h('div',{class:'nm',style:'animation-delay:5s;max-height:28vh;overflow:auto;line-height:1.6'},...rest));
+  o.append(h('button',{style:'margin-top:20px',onclick:()=>o.remove()},'Stäng'));document.body.append(o)}
+
+document.addEventListener('focusout',()=>setTimeout(()=>{if(pending)render()},50));
+(async()=>{
+  setTimeout(()=>{if(!S.loaded){S.tmo=true;render()}},10000);
+    const demo=location.search.includes('demo');S.demo=demo;
+  if(demo){db=memDb();$('h1').textContent+=' – demo'}
+  else{const{initializeApp}=await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js');
+    const{getFirestore,doc,collection,setDoc,updateDoc,deleteDoc,onSnapshot}=await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js');
+    const fdb=getFirestore(initializeApp(firebaseConfig));
+    db={doc:p=>({set:d=>setDoc(doc(fdb,p),d),update:d=>updateDoc(doc(fdb,p),d),delete:()=>deleteDoc(doc(fdb,p)),
+      onSnapshot:(n,e)=>onSnapshot(doc(fdb,p),x=>n({exists:x.exists(),data:()=>x.data()}),e)}),
+      collection:p=>({onSnapshot:(n,e)=>onSnapshot(collection(fdb,p),n,e)})}}
+  S.admin=location.search.includes('admin')||demo;
+  db.doc('tournament/main').onSnapshot(s=>{const nt=s.exists?s.data():null;if(S.loaded&&!S.t&&nt){S.reveal=Date.now()+3500;setTimeout(render,3600)}S.t=nt;S.loaded=true;render()},()=>{S.tmo=true;render()});
+  db.collection('results').onSnapshot(q=>{S.res={};q.docs.forEach(d=>S.res[d.id]=d.data());render()},()=>{S.tmo=true;render()});
+  db.collection('lobby').onSnapshot(q=>{S.lobby=q.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.ts||0)-(b.ts||0));render()},()=>{});
+})();
+</script>
+</body>
+</html>
