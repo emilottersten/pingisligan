@@ -92,7 +92,7 @@ function openModePicker(){
   document.body.append(dialog);
   dialog.showModal();
 }
-function startTitlePress(e){if(e.button!==undefined&&e.button!==0)return;clearTimeout(titlePressTimer);titlePressTimer=setTimeout(openModePicker,1200)}
+function startTitlePress(e){if(e.button!==undefined&&e.button!==0)return;clearTimeout(titlePressTimer);titlePressTimer=setTimeout(openModePicker,3000)}
 function cancelTitlePress(){clearTimeout(titlePressTimer)}
 const SL=()=>{const t=S.t,o=[];(t.rounds||[]).forEach(r=>{for(let k=0;k<r.m.length;k+=t.tables)o.push({m:r.m.slice(k,k+t.tables)})});return o};
 
@@ -111,8 +111,8 @@ function stats(){const t=S.t,n=t.players.length;
     if(e.done){A.p++;B.p++;if(e.win===0)A.w++;else B.w++}}));
   const tb=(x,y)=>{const e=evalM(S.res[tbid(x.i,y.i)],1);if(!e.done)return 0;
     const lo=Math.min(x.i,y.i);const xFirst=x.i===lo;const wl=e.win===0?lo:Math.max(x.i,y.i);return wl===x.i?-1:1};
-  const key=x=>[x.w,x.sw,x.bw-x.bl,x.bw];
-  const cmp=(x,y)=>{const a=key(x),b=key(y);for(let k=0;k<4;k++)if(a[k]!==b[k])return b[k]-a[k];return tb(x,y)||x.i-y.i};
+  const key=x=>[x.w,x.sw-x.sl,x.bw-x.bl,x.sw,x.bw];
+  const cmp=(x,y)=>{const a=key(x),b=key(y);for(let k=0;k<5;k++)if(a[k]!==b[k])return b[k]-a[k];return tb(x,y)||x.i-y.i};
   st.sort(cmp);
   const same=(x,y)=>key(x).join()===key(y).join();
   const ties=[];for(let i=0;i<st.length;i++)for(let j=i+1;j<st.length;j++)if(same(st[i],st[j])&&!evalM(S.res[tbid(st[i].i,st[j].i)],1).done)ties.push([st[i],st[j]]);
@@ -193,7 +193,7 @@ function render(){
     tb.append(h('tr',{},...['#','Spelare','M','V','Set','Bolldiff','Bollar'].map(x=>h('th',{},x))));
     info.st.forEach((x,k)=>tb.append(h('tr',{},h('td',{},k+1),h('td',{},x.name),h('td',{},x.p),h('td',{},x.w),h('td',{},x.sw+'–'+x.sl),h('td',{},(x.bw-x.bl>0?'+':'')+(x.bw-x.bl)),h('td',{},x.bw))));
     tw.append(tb);app.append(tw);
-    app.append(h('div',{class:'mut'},'Rangordning: vunna matcher, vunna set, bollskillnad, vunna bollar, därefter avgörande set.'));
+    app.append(h('div',{class:'mut'},'Rangordning: vunna matcher, setskillnad, bollskillnad, vunna set, vunna bollar, därefter avgörande set.'));
     if(info.groupDone&&info.ties.length){app.append(h('h2',{},'Avgörande set krävs'));
       info.ties.forEach(([x,y])=>app.append(matchCard(tbid(x.i,y.i),x.i,y.i,1,'Lika på allt',t.players[Math.min(x.i,y.i)],t.players[Math.max(x.i,y.i)],true)))}}
   if(S.tab==='slutspel'){
