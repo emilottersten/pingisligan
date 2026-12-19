@@ -69,6 +69,18 @@ function h(tag,attrs,...kids){const e=document.createElement(tag);
   kids.flat().forEach(c=>{if(c!=null&&c!==false)e.append(c.nodeType?c:document.createTextNode(c))});return e}
 const S={t:null,res:{},admin:false,tab:'schema',loaded:false,tmo:false,draft:{tables:2,bestOf:3,format:'final'},lobby:[],open:{},qr:false,reveal:0,confirm:false};
 let db=null,pending=false;
+let qrTaps=0,qrTapTimer;
+const modes=['normal','admin','demo'];
+function currentMode(){try{const mode=sessionStorage.getItem('pl_mode');return modes.includes(mode)?mode:'normal'}catch(e){return'normal'}}
+function cycleMode(){
+  qrTaps++;
+  clearTimeout(qrTapTimer);
+  if(qrTaps<5){qrTapTimer=setTimeout(()=>{qrTaps=0},1800);return}
+  qrTaps=0;
+  const next=modes[(modes.indexOf(currentMode())+1)%modes.length];
+  try{sessionStorage.setItem('pl_mode',next)}catch(e){alert('Kunde inte byta läge i den här webbläsaren.');return}
+  location.reload();
+}
 const SL=()=>{const t=S.t,o=[];(t.rounds||[]).forEach(r=>{for(let k=0;k<r.m.length;k+=t.tables)o.push({m:r.m.slice(k,k+t.tables)})});return o};
 
 function evalM(r,bestOf){const need=Math.floor(bestOf/2)+1;let sa=0,sb=0,pa=0,pb=0;
@@ -238,7 +250,7 @@ function reveal(app){const P=S.t.players;app.append(h('div',{class:'card',style:
 function qrBlock(app){
   const c=h('div',{class:'card'});
   c.append(h('button',{onclick:()=>{S.qr=!S.qr;render()}},S.qr?'Dölj QR-kod':'Visa QR-kod'));
-  if(S.qr){const url=location.origin+location.pathname,box=h('div',{style:'background:#fff;padding:12px;display:inline-block;margin-top:10px;border-radius:8px'});
+  if(S.qr){const url=location.origin+location.pathname,box=h('div',{style:'background:#fff;padding:12px;display:inline-block;margin-top:10px;border-radius:8px',onclick:cycleMode});
     c.append(h('div',{},box),h('div',{class:'mut'},url));
     try{new QRCode(box,{text:url,width:220,height:220})}catch(e){box.textContent='QR-koden kunde inte laddas'}}
   app.append(c)}
@@ -282,7 +294,7 @@ function ceremony(p){const o=h('div',{class:'ov'});
 document.addEventListener('focusout',()=>setTimeout(()=>{if(pending)render()},50));
 (async()=>{
   setTimeout(()=>{if(!S.loaded){S.tmo=true;render()}},10000);
-    const demo=location.search.includes('demo');S.demo=demo;
+    const mode=currentMode(),demo=mode==='demo';S.demo=demo;
   if(demo){db=memDb();$('h1').textContent+=' – demo'}
   else{const{initializeApp}=await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js');
     const{getFirestore,doc,collection,setDoc,updateDoc,deleteDoc,onSnapshot}=await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js');
@@ -290,7 +302,7 @@ document.addEventListener('focusout',()=>setTimeout(()=>{if(pending)render()},50
     db={doc:p=>({set:d=>setDoc(doc(fdb,p),d),update:d=>updateDoc(doc(fdb,p),d),delete:()=>deleteDoc(doc(fdb,p)),
       onSnapshot:(n,e)=>onSnapshot(doc(fdb,p),x=>n({exists:x.exists(),data:()=>x.data()}),e)}),
       collection:p=>({onSnapshot:(n,e)=>onSnapshot(collection(fdb,p),n,e)})}}
-  S.admin=location.search.includes('admin')||demo;
+  S.admin=mode==='admin'||demo;
   db.doc('tournament/main').onSnapshot(s=>{const nt=s.exists?s.data():null;if(S.loaded&&!S.t&&nt){S.reveal=Date.now()+3500;setTimeout(render,3600)}S.t=nt;S.loaded=true;render()},()=>{S.tmo=true;render()});
   db.collection('results').onSnapshot(q=>{S.res={};q.docs.forEach(d=>S.res[d.id]=d.data());render()},()=>{S.tmo=true;render()});
   db.collection('lobby').onSnapshot(q=>{S.lobby=q.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.ts||0)-(b.ts||0));render()},()=>{});
