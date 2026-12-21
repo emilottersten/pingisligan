@@ -60,14 +60,18 @@ th:nth-child(2),td:nth-child(2){text-align:left}
 .history-content{padding:0 4px 12px}
 .history-tabs{margin:0 0 8px}
 .history-section{border-top:1px solid var(--line);margin-top:8px;padding-top:8px}
+.history-section.first{border-top:0;margin-top:0;padding-top:0}
 .history-section h3{font-size:16px;margin:6px 4px}
 .history-match{padding:10px 4px;border-top:1px solid var(--line)}
 .history-match .mut{margin-bottom:2px}
 .history-match .vs{margin-bottom:2px}
 .history-table{margin:4px 0 14px}
 .history-table h3{font-size:15px;margin:8px 0}
-.history-places{margin:0;padding-left:28px}
+.history-places{margin:0;padding:0;list-style:none;counter-reset:place}
 .history-places li{padding:7px 0;border-top:1px solid var(--line)}
+.history-places li:first-child{border-top:0}
+.history-places li{display:grid;grid-template-columns:9.5% 1fr;counter-increment:place}
+.history-places li::before{content:counter(place)'.';text-align:right;padding-right:8px}
 </style>
 </head>
 <body>
@@ -223,7 +227,7 @@ function archivePanel(app){
         const appendMatch=(m,phase)=>row.lastChild.append(h('div',{class:'history-match'},
           h('div',{class:'mut'},phase==='group'?'Omgång '+(m.round||1)+' · '+m.label:m.label),
           h('div',{class:'vs'},m.a+' – '+m.b),h('div',{},(m.sets||[]).map(s=>s.a+'–'+s.b).join(', '))));
-        row.lastChild.append(h('div',{class:'history-section'},h('h3',{},'Gruppspel')));
+        row.lastChild.append(h('div',{class:'history-section first'},h('h3',{},'Gruppspel')));
         group.forEach(m=>appendMatch(m,'group'));
         tiebreak.forEach(m=>appendMatch(m,'tiebreak'));
         row.lastChild.append(h('div',{class:'history-section'},h('h3',{},'Slutspel')));
