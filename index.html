@@ -316,8 +316,11 @@ title.oncontextmenu=e=>e.preventDefault();
     const mode=currentMode(),demo=mode==='demo';S.demo=demo;
   if(demo)db=memDb();
   else{const{initializeApp}=await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js');
+    const{initializeAppCheck,ReCaptchaEnterpriseProvider}=await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-app-check.js');
     const{getFirestore,doc,collection,setDoc,updateDoc,deleteDoc,onSnapshot}=await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js');
-    const fdb=getFirestore(initializeApp(firebaseConfig));
+    const app=initializeApp(firebaseConfig);
+    initializeAppCheck(app,{provider:new ReCaptchaEnterpriseProvider('6LfMDU0uAAAAABWE89upv4jFNMYFSbnOXrn_L_i6'),isTokenAutoRefreshEnabled:true});
+    const fdb=getFirestore(app);
     db={doc:p=>({set:d=>setDoc(doc(fdb,p),d),update:d=>updateDoc(doc(fdb,p),d),delete:()=>deleteDoc(doc(fdb,p)),
       onSnapshot:(n,e)=>onSnapshot(doc(fdb,p),x=>n({exists:x.exists(),data:()=>x.data()}),e)}),
       collection:p=>({onSnapshot:(n,e)=>onSnapshot(collection(fdb,p),n,e)})}}
