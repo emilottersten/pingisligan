@@ -54,6 +54,18 @@ th:nth-child(2),td:nth-child(2){text-align:left}
 .pv{margin-top:8px;line-height:1.7}
 .rc>.card{border:0;border-top:1px solid var(--line);border-radius:0;margin:0;padding:12px 14px;background:transparent}
 .rc>.mut{padding:8px 14px 14px}
+.history-body{padding:0 12px 12px}
+.history-item{border-top:1px solid var(--line);padding:4px 0}
+.history-item>.rh{padding:12px 4px}
+.history-content{padding:0 4px 12px}
+.history-tabs{margin:0 0 8px}
+.history-group{border-top:1px solid var(--line);margin:0;padding:0}
+.history-group>.rh{padding:12px 4px}
+.history-match{padding:10px 4px;border-top:1px solid var(--line)}
+.history-match .mut{margin-bottom:2px}
+.history-match .vs{margin-bottom:2px}
+.history-table{margin:4px 0 14px}
+.history-table h3{font-size:15px;margin:8px 0}
 </style>
 </head>
 <body>
@@ -148,26 +160,30 @@ async function archiveIfComplete(info){
 }
 
 function archivePanel(app){
-  const c=h('div',{class:'card'});
-  c.append(h('div',{class:'row'},h('b',{},'Turneringshistorik'),h('button',{onclick:()=>{S.historyOpen=!S.historyOpen;S.archiveView=null;render()}},S.historyOpen?'Dölj':'Visa')));
+  const c=h('div',{class:'rc'});
+  c.append(h('div',{class:'rh',onclick:()=>{S.historyOpen=!S.historyOpen;S.archiveView=null;render()}},
+    h('div',{class:'rt'},h('b',{},'Turneringshistorik'),S.archives.length?h('span',{class:'chip'},S.archives.length+' turneringar'):null,
+      h('span',{class:'chev'+(S.historyOpen?' up':'')},'▾'))));
   if(!S.historyOpen){app.append(c);return}
   const archives=S.archives.slice().sort((a,b)=>(b.archivedAt||0)-(a.archivedAt||0));
-  if(S.archiveError)c.append(h('div',{class:'mut'},'Kunde inte läsa arkivet: '+S.archiveError));
-  if(!archives.length)c.append(h('div',{class:'mut'},'Inga turneringar har arkiverats ännu.'));
+  const body=h('div',{class:'history-body'});
+  if(S.archiveError)body.append(h('div',{class:'mut'},'Kunde inte läsa arkivet: '+S.archiveError));
+  if(!archives.length)body.append(h('div',{class:'mut'},'Inga turneringar har arkiverats ännu.'));
   archives.forEach(item=>{
     const expanded=S.archiveView===item.id,finals=item.finalStandings||item.standings||[];
     const win=finals.find(x=>x.place===1);
-    const row=h('div',{class:'rc'},h('div',{class:'rh',onclick:()=>{S.archiveView=expanded?null:item.id;S.archiveTab='matches';render()}},
+    const head=h('div',{class:'rh',onclick:()=>{S.archiveView=expanded?null:item.id;S.archiveTab='matches';render()}},
       h('div',{class:'rt'},h('b',{},item.name),h('span',{class:'chip'},new Date(item.archivedAt).toLocaleDateString('sv-SE')),
-        win?h('span',{class:'mut'},'Vinnare: '+win.name):null,h('span',{class:'chev'+(expanded?' up':'')},'▾'))));
+        win?h('span',{class:'mut'},'Vinnare: '+win.name):null,h('span',{class:'chev'+(expanded?' up':'')},'▾')));
+    const row=h('div',{class:'history-item'},head,h('div',{class:'history-content',hidden:!expanded}));
     if(expanded){
-      row.append(h('div',{class:'row tabs'},
+      row.lastChild.append(h('div',{class:'row tabs history-tabs'},
         ...[['matches','Matcher'],['tables','Tabell']].map(([key,label])=>h('button',{class:S.archiveTab===key?'on':'',onclick:()=>{S.archiveTab=key;render()}},label))));
       if(S.archiveTab==='tables'){
         const group=item.groupStandings||(item.standings||[]).slice().sort((a,b)=>(a.groupPlace||a.place)-(b.groupPlace||b.place))
           .map(x=>({...x,place:x.groupPlace||x.place}));
-        row.append(archiveStandingsTable('Gruppspel',group));
-        row.append(archiveStandingsTable('Slutställning',finals));
+        row.lastChild.append(archiveStandingsTable('Gruppspel',group));
+        row.lastChild.append(archiveStandingsTable('Slutplacering',finals));
       }else{
         const matches=(item.matches||[]).slice().sort((a,b)=>{
           const order={group:0,tiebreak:1,playoff:2,final:3};
@@ -184,10 +200,10 @@ function archivePanel(app){
           section.matches.push(m);
         });
         sections.forEach(section=>{
-          const games=h('div',{class:'rc'},h('div',{class:'rh',onclick:e=>{const panel=e.currentTarget.nextElementSibling;panel.hidden=!panel.hidden}},
+          const games=h('div',{class:'history-group'},h('div',{class:'rh',onclick:e=>{const panel=e.currentTarget.nextElementSibling,open=panel.hidden;panel.hidden=!open;e.currentTarget.querySelector('.chev').classList.toggle('up',open)}},
             h('div',{class:'rt'},h('b',{},section.heading),h('span',{class:'chip'},section.matches.length+' matcher'),h('span',{class:'chev up'},'▾'))),
-            h('div',{},...section.matches.map(m=>h('div',{class:'card'},h('div',{class:'mut'},m.label),h('div',{class:'vs'},m.a+' – '+m.b),h('div',{},(m.sets||[]).map(s=>s.a+'–'+s.b).join(', '))))));
-          row.append(games);
+            h('div',{},...section.matches.map(m=>h('div',{class:'history-match'},h('div',{class:'mut'},m.label),h('div',{class:'vs'},m.a+' – '+m.b),h('div',{},(m.sets||[]).map(s=>s.a+'–'+s.b).join(', '))))));
+          row.lastChild.append(games);
         });
       }
     }
@@ -195,8 +211,9 @@ function archivePanel(app){
     if(S.admin&&S.archiveConfirm===item.id)row.append(h('div',{class:'row'},'Radera '+item.name+' permanent?',
       h('button',{class:'p',onclick:async()=>{try{await db.doc('archives/'+item.id).delete();S.archiveConfirm=null;if(S.archiveView===item.id)S.archiveView=null}catch(e){fail(e)}}},'Ja, radera'),
       h('button',{onclick:()=>{S.archiveConfirm=null;render()}},'Avbryt')));
-    c.append(row);
+    body.append(row);
   });
+  c.append(body);
   app.append(c);
 }
 
@@ -205,7 +222,7 @@ function archiveStandingsTable(title,rows){
   table.append(h('tr',{},...['#','Spelare','V','Set','Bolldiff','Bollar'].map(x=>h('th',{},x))));
   rows.forEach(x=>table.append(h('tr',{},h('td',{},x.place),h('td',{},x.name),h('td',{},x.wins),h('td',{},x.setsWon+'–'+x.setsLost),
     h('td',{},(x.pointsWon-x.pointsLost>0?'+':'')+(x.pointsWon-x.pointsLost)),h('td',{},x.pointsWon))));
-  return h('div',{class:'card'},h('h3',{},title),h('div',{class:'tw'},table));
+  return h('div',{class:'history-table'},h('h3',{},title),h('div',{class:'tw'},table));
 }
 
 function stats(){const t=S.t,n=t.players.length;
