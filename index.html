@@ -76,7 +76,7 @@ const $=(s)=>document.querySelector(s);
 function h(tag,attrs,...kids){const e=document.createElement(tag);
   for(const[k,v]of Object.entries(attrs||{})){if(k==='class')e.className=v;else if(k.startsWith('on'))e[k]=v;else if(v!==false&&v!=null)e.setAttribute(k,v===true?'':v)}
   kids.flat().forEach(c=>{if(c!=null&&c!==false)e.append(c.nodeType?c:document.createTextNode(c))});return e}
-const S={t:null,res:{},archives:[],archiveError:'',admin:false,tab:'schema',archiveView:null,archiveConfirm:null,archiveStatus:'',loaded:false,tmo:false,draft:{name:'Pingisligan '+new Date().getFullYear(),tables:2,bestOf:3,format:'final'},lobby:[],open:{},qr:false,reveal:0,confirm:false,archiveAttempted:new Set()};
+const S={t:null,res:{},archives:[],archiveError:'',admin:false,tab:'schema',archiveView:null,historyOpen:false,archiveConfirm:null,archiveStatus:'',loaded:false,tmo:false,draft:{name:'Pingisligan '+new Date().getFullYear(),tables:2,bestOf:3,format:'final'},lobby:[],open:{},qr:false,reveal:0,confirm:false,archiveAttempted:new Set()};
 let db=null,pending=false;
 let titlePressTimer;
 const modes=['normal','admin','demo'];
@@ -146,39 +146,41 @@ async function archiveIfComplete(info){
   render();
 }
 
-function archiveView(app){
+function archivePanel(app){
+  const c=h('div',{class:'card'});
+  c.append(h('div',{class:'row'},h('b',{},'Turneringshistorik'),h('button',{onclick:()=>{S.historyOpen=!S.historyOpen;S.archiveView=null;render()}},S.historyOpen?'Dölj':'Visa')));
+  if(!S.historyOpen){app.append(c);return}
   const archives=S.archives.slice().sort((a,b)=>(b.archivedAt||0)-(a.archivedAt||0));
   if(S.archiveView&&S.archiveView!=='list'){
     const item=archives.find(a=>a.id===S.archiveView);
     if(!item){S.archiveView=null}
     else{
-      app.append(h('div',{class:'row'},h('button',{onclick:()=>{S.archiveView=null;render()}},'← Historik')));
-      app.append(h('h2',{},item.name));
-      app.append(h('div',{class:'mut'},'Avslutad '+new Date(item.archivedAt).toLocaleDateString('sv-SE')+' · '+item.tournament.players.length+' spelare · '+item.tournament.bestOf+' set'));
+      c.append(h('div',{class:'row'},h('button',{onclick:()=>{S.archiveView='list';render()}},'← Historik')));
+      c.append(h('h2',{},item.name));
+      c.append(h('div',{class:'mut'},'Avslutad '+new Date(item.archivedAt).toLocaleDateString('sv-SE')+' · '+item.tournament.players.length+' spelare · '+item.tournament.bestOf+' set'));
       const tw=h('div',{class:'tw card'}),tb=h('table');
       tb.append(h('tr',{},...['#','Spelare','V','Set','Bollar'].map(x=>h('th',{},x))));
       item.standings.forEach(x=>tb.append(h('tr',{},h('td',{},x.place),h('td',{},x.name),h('td',{},x.wins),h('td',{},x.setsWon+'–'+x.setsLost),h('td',{},x.pointsWon+'–'+x.pointsLost))));
-      tw.append(tb);app.append(tw);
-      app.append(h('h2',{},'Matcher'),...item.matches.map(m=>{
+      tw.append(tb);c.append(tw);
+      c.append(h('h2',{},'Matcher'),...item.matches.map(m=>{
         const score=m.sets.map(s=>s.a+'–'+s.b).join(', ');
         return h('div',{class:'card'},h('div',{class:'mut'},m.label),h('div',{class:'vs'},m.a+' – '+m.b),h('div',{},score))
       }));
-      return
+      app.append(c);return
     }
   }
-  if(!S.t)app.append(h('div',{class:'row'},h('button',{onclick:()=>{S.archiveView=null;render()}},'← Till turneringen')));
-  if(S.archiveError)app.append(h('div',{class:'card'},'Kunde inte läsa arkivet: '+S.archiveError));
-  app.append(h('h2',{},'Tidigare turneringar'));
-  if(!archives.length)app.append(h('div',{class:'card mut'},'Inga turneringar har arkiverats ännu.'));
+  if(S.archiveError)c.append(h('div',{class:'mut'},'Kunde inte läsa arkivet: '+S.archiveError));
+  if(!archives.length)c.append(h('div',{class:'mut'},'Inga turneringar har arkiverats ännu.'));
   archives.forEach(item=>{
     const row=h('div',{class:'row'},h('button',{onclick:()=>{S.archiveView=item.id;render()}},item.name+' · '+new Date(item.archivedAt).toLocaleDateString('sv-SE')),
       item.standings?.[0]?h('span',{class:'mut'},'Vinnare: '+item.standings[0].name):null);
     if(S.admin)row.append(h('button',{onclick:()=>{S.archiveConfirm=item.id;render()}},'Radera'));
-    app.append(h('div',{class:'card'},row));
-    if(S.admin&&S.archiveConfirm===item.id)app.append(h('div',{class:'row'},'Radera '+item.name+' permanent?',
+    c.append(row);
+    if(S.admin&&S.archiveConfirm===item.id)c.append(h('div',{class:'row'},'Radera '+item.name+' permanent?',
       h('button',{class:'p',onclick:async()=>{try{await db.doc('archives/'+item.id).delete();S.archiveConfirm=null;if(S.archiveView===item.id)S.archiveView=null}catch(e){fail(e)}}},'Ja, radera'),
       h('button',{onclick:()=>{S.archiveConfirm=null;render()}},'Avbryt')));
   });
+  app.append(c);
 }
 
 function stats(){const t=S.t,n=t.players.length;
@@ -242,20 +244,13 @@ function render(){
   pending=false;app.className='';app.replaceChildren();
   if(!S.loaded){app.className='mut';app.textContent=S.tmo?'Kunde inte ladda data. Ladda om sidan.':'Laddar…';return}
   if(S.t&&S.reveal>Date.now()){reveal(app);return}
-  if(!S.t){if(S.archiveView)archiveView(app);else lobbyView(app);return}
+  if(!S.t){lobbyView(app);archivePanel(app);return}
   const t=S.t,tabs=h('div',{class:'tabs'});
-  [['schema','Spelschema'],['tabell','Tabell'],['slutspel','Slutspel'],['historik','Historik']].forEach(([k,l])=>tabs.append(h('button',{class:S.tab===k?'on':'',onclick:()=>{S.tab=k;S.archiveView=null;render()}},l)));
+  [['schema','Spelschema'],['tabell','Tabell'],['slutspel','Slutspel']].forEach(([k,l])=>tabs.append(h('button',{class:S.tab===k?'on':'',onclick:()=>{S.tab=k;render()}},l)));
   app.append(tabs);
   if(S.demo)app.append(h('div',{class:'row'},h('button',{onclick:()=>fillAll(false)},'🧪 Fyll gruppspel'),h('button',{onclick:()=>fillAll(true)},'🧪 Fyll allt')));
   const info=stats();
   if(S.archiveStatus)app.append(h('div',{class:'card '+(S.archiveStatus.startsWith('Kunde')?'':'ok')},S.archiveStatus));
-  if(S.tab==='historik'){
-    archiveView(app);
-    if(S.admin)adminPanel(app);
-    qrBlock(app);
-    archiveIfComplete(info);
-    return
-  }
   if(S.tab==='schema'){
     app.append(h('div',{class:'mut'},info.done+' av '+info.total+' matcher spelade · '+t.tables+' bord · bäst av '+t.bestOf+' set'));
     const sls=SL(),isDone=sl=>sl.m.every(m=>evalM(S.res[gid(m.a,m.b)],t.bestOf).done);
@@ -296,6 +291,7 @@ function render(){
       const pd=podium(po);if(pd)app.append(h('div',{class:'row'},h('button',{class:'p',onclick:()=>ceremony(pd)},'🏆 Starta prisceremoni')))}}
   if(S.admin)adminPanel(app);
   qrBlock(app);
+  archivePanel(app);
   archiveIfComplete(info);
 }
 
@@ -333,7 +329,6 @@ function lobbyView(app){
     c.append(h('div',{class:'row'},nm,h('button',{class:'p',onclick:async()=>{const v=nm.value.trim();if(!v)return;const id=rid();setMe(id);nm.blur();if(!await join(v,id))setMe(null)}},'Gå med')))}
   c.append(h('div',{class:'mut'},S.lobby.length+' anmälda: '+(S.lobby.map(x=>x.name).join(', ')||'ingen än')));
   if(!S.admin)c.append(h('div',{class:'mut'},'Vänta på att arrangören lottar schemat. Sidan uppdateras av sig själv.'));
-  c.append(h('div',{class:'row'},h('button',{onclick:()=>{S.archiveView='list';render()}},'Visa turneringshistorik')));
   app.append(c);
   if(S.admin){const d=S.draft,an=h('input',{placeholder:'Lägg till spelare manuellt'});
     app.append(h('div',{class:'card'},h('h2',{style:'margin-top:0'},'Arrangör'),
