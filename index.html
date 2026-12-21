@@ -123,7 +123,11 @@ function isComplete(info){
   return po.ms.every(m=>m.a==null||m.b==null||evalM(S.res[m.id],S.t.bestOf).done);
 }
 function makeArchive(info){
-  const t=S.t,match=(id,label,a,b,bestOf,phase,round)=>({id,label,a:t.players[a],b:t.players[b],sets:(S.res[id]?.sets||[]),bestOf,phase,round});
+  const t=S.t,match=(id,label,a,b,bestOf,phase,round)=>{
+    const m={id,label,a:t.players[a],b:t.players[b],sets:(S.res[id]?.sets||[]),bestOf,phase};
+    if(round!=null)m.round=round;
+    return m
+  };
   const matches=[];
   SL().forEach((round,i)=>round.m.forEach((m,k)=>matches.push(match(gid(m.a,m.b),'Bord '+(k+1),m.a,m.b,t.bestOf,'group',i+1))));
   for(let i=0;i<info.st.length;i++)for(let j=i+1;j<info.st.length;j++){
@@ -145,8 +149,13 @@ function makeArchive(info){
   if(po.sit)places[po.sit.p]=po.sit.place;
   const groupStandings=info.st.map((x,i)=>({place:i+1,name:x.name,wins:x.w,setsWon:x.sw,setsLost:x.sl,pointsWon:x.bw,pointsLost:x.bl}));
   const finalStandings=info.st.map((x,i)=>({place:places[x.i]||i+1,groupPlace:i+1,name:x.name,wins:x.w,setsWon:x.sw,setsLost:x.sl,pointsWon:x.bw,pointsLost:x.bl})).sort((a,b)=>a.place-b.place);
-  return{id:archiveId(t),name:t.name||'Pingisligan '+new Date().getFullYear(),createdAt:t.createdAt||Date.now(),archivedAt:t.completedAt||Date.now(),
-    tournament:t,groupStandings,finalStandings,standings:finalStandings,matches};
+  return cleanFirestoreData({id:archiveId(t),name:t.name||'Pingisligan '+new Date().getFullYear(),createdAt:t.createdAt||Date.now(),archivedAt:t.completedAt||Date.now(),
+    tournament:t,groupStandings,finalStandings,standings:finalStandings,matches});
+}
+function cleanFirestoreData(value){
+  if(Array.isArray(value))return value.filter(x=>x!==undefined).map(cleanFirestoreData);
+  if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).filter(([,v])=>v!==undefined).map(([k,v])=>[k,cleanFirestoreData(v)]));
+  return value
 }
 async function archiveIfComplete(info){
   if(S.demo||!S.t||S.t.archivedAt||!isComplete(info))return;
@@ -161,7 +170,10 @@ async function archiveIfComplete(info){
     await db.doc('tournament/main').update({archivedAt});
     S.t={...S.t,archivedAt};
     S.archiveStatus='Turneringen är sparad i arkivet.';
-  }catch(e){S.archiveStatus='Kunde inte spara arkivet: '+(e.message||e.code)+'. Kontrollera Firestore-reglerna.'}
+  }catch(e){
+    S.archiveAttempted.delete(id);
+    S.archiveStatus='Kunde inte spara arkivet: '+(e.message||e.code)+'. Kontrollera anslutning och Firestore-regler.';
+  }
   render();
 }
 
@@ -303,7 +315,8 @@ function render(){
   app.append(tabs);
   if(S.demo)app.append(h('div',{class:'row'},h('button',{onclick:()=>fillAll(false)},'🧪 Fyll gruppspel'),h('button',{onclick:()=>fillAll(true)},'🧪 Fyll allt')));
   const info=stats();
-  if(S.archiveStatus)app.append(h('div',{class:'card '+(S.archiveStatus.startsWith('Kunde')?'':'ok')},S.archiveStatus));
+  if(S.archiveStatus)app.append(h('div',{class:'card '+(S.archiveStatus.startsWith('Kunde')?'':'ok')},
+    S.archiveStatus.startsWith('Kunde')?[S.archiveStatus,' ',h('button',{onclick:()=>{S.archiveAttempted.delete(archiveId(S.t));archiveIfComplete(info)}},'Försök igen')]:S.archiveStatus));
   if(S.tab==='schema'){
     app.append(h('div',{class:'mut'},info.done+' av '+info.total+' matcher spelade · '+t.tables+' bord · bäst av '+t.bestOf+' set'));
     const sls=SL(),isDone=sl=>sl.m.every(m=>evalM(S.res[gid(m.a,m.b)],t.bestOf).done);
