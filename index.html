@@ -112,6 +112,16 @@ function openModePicker(){
 }
 function startTitlePress(e){if(e.button!==undefined&&e.button!==0)return;clearTimeout(titlePressTimer);titlePressTimer=setTimeout(openModePicker,3000)}
 function cancelTitlePress(){clearTimeout(titlePressTimer)}
+function updateTournamentTitle(name){
+  const titleName=name||'Pingisligan '+new Date().getFullYear();
+  document.title=titleName;
+  const title=$('#title');
+  if(title){
+    title.replaceChildren(document.createTextNode('🏓 '+titleName));
+    const mode=currentMode();
+    if(mode==='admin'||mode==='demo')title.append(h('span',{class:'mode-badge'},mode==='admin'?'Admin':'Demo'));
+  }
+}
 const SL=()=>{const t=S.t,o=[];(t.rounds||[]).forEach(r=>{for(let k=0;k<r.m.length;k+=t.tables)o.push({m:r.m.slice(k,k+t.tables)})});return o};
 
 function evalM(r,bestOf){const need=Math.floor(bestOf/2)+1;let sa=0,sb=0,pa=0,pb=0;
@@ -482,8 +492,7 @@ title.oncontextmenu=e=>e.preventDefault();
       onSnapshot:(n,e)=>onSnapshot(doc(fdb,p),x=>n({exists:x.exists(),data:()=>x.data()}),e)}),
       collection:p=>({onSnapshot:(n,e)=>onSnapshot(collection(fdb,p),n,e)})}}
   S.admin=mode==='admin'||demo;
-  if(mode!=='normal')title.append(h('span',{class:'mode-badge'},mode==='admin'?'Admin':'Demo'));
-  db.doc('tournament/main').onSnapshot(s=>{const nt=s.exists?s.data():null;if(S.loaded&&!S.t&&nt){S.reveal=Date.now()+3500;setTimeout(render,3600)}S.t=nt;S.loaded=true;render()},()=>{S.tmo=true;render()});
+  db.doc('tournament/main').onSnapshot(s=>{const nt=s.exists?s.data():null;if(S.loaded&&!S.t&&nt){S.reveal=Date.now()+3500;setTimeout(render,3600)}S.t=nt;updateTournamentTitle(nt?.name);S.loaded=true;render()},()=>{S.tmo=true;render()});
   db.collection('results').onSnapshot(q=>{S.res={};q.docs.forEach(d=>S.res[d.id]=d.data());render()},()=>{S.tmo=true;render()});
   db.collection('lobby').onSnapshot(q=>{S.lobby=q.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.ts||0)-(b.ts||0));render()},()=>{});
   db.collection('archives').onSnapshot(q=>{S.archives=q.docs.map(d=>({id:d.id,...d.data()}));S.archiveError='';render()},e=>{S.archiveError=e.message||e.code||'okänd fel';render()});
